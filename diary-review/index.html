@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日复盘 · Daily Review</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap');
+  :root {
+    --bg:#fff; --bg-sidebar:#fbfbfa; --bg-hover:#f1f1ef; --bg-input:#f7f7f5;
+    --border:#ececec; --border-light:#f4f4f3; --text:#37352f; --text-light:#787774; --text-ph:#9b9a97;
+    --accent:#2383e2; --accent-bg:#e8f0fb; --green:#0f7b3a; --green-bg:#e6f4ea;
+    --red:#e03e3e; --red-bg:#fbeaea; --yellow:#ab5900; --yellow-bg:#fef9ea;
+    --purple:#6940a5; --purple-bg:#f1ecfb; --orange:#d9730d; --orange-bg:#fbecdd; --radius:6px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Inter',-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;display:flex;height:100vh;overflow:hidden}
+
+  /* === 侧边栏 === */
+  .sidebar{width:52px;height:100vh;flex-shrink:0;background:var(--bg-sidebar);border-left:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;z-index:10}
+  .nav-item{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s;font-size:18px;color:var(--text-light);position:relative}
+  .nav-item:hover{background:var(--bg-hover)} .nav-item.active{background:var(--bg-hover);color:var(--text)}
+  .nav-item .tooltip{position:absolute;right:46px;top:50%;transform:translateY(-50%);background:var(--text);color:#fff;font-size:12px;padding:4px 10px;border-radius:4px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
+  .nav-item:hover .tooltip{opacity:1} .nav-spacer{flex:1}
+
+  /* === 主区 === */
+  .main{flex:1;overflow-y:auto}
+  .main-inner{max-width:1000px;margin:0 auto;padding:32px 48px 80px}
+
+  /* 日期选择器弹窗 */
+  .date-picker-wrapper{position:relative}
+  .date-picker-popup{position:absolute;top:100%;right:0;margin-top:4px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.12);padding:12px;z-index:100;display:none}
+  .date-picker-popup.show{display:block}
+  .dp-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .dp-title{font-size:14px;font-weight:600}
+  .dp-nav{display:flex;gap:4px}
+  .dp-btn{width:24px;height:24px;border-radius:4px;border:none;background:var(--bg-hover);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .dp-btn:hover{background:var(--border)}
+  .dp-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px}
+  .dp-wd{text-align:center;font-size:11px;color:var(--text-ph);padding:2px}
+  .dp-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .dp-day{width:28px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;transition:all .12s}
+  .dp-day:hover{background:var(--bg-hover)}
+  .dp-day.other{color:var(--text-ph);opacity:.4}
+  .dp-day.today{color:var(--accent);font-weight:700}
+  .dp-day.selected{background:var(--accent);color:#fff;font-weight:700}
+  .dp-day.has-rec{background:var(--green-bg);color:var(--green);font-weight:600}
+  .dp-day.has-rec.selected{background:var(--accent);color:#fff}
+
+  /* 页头 */
+  .page-header{margin-bottom:24px;display:flex;align-items:center;justify-content:space-between}
+  .page-header-left .page-date{font-size:13px;color:var(--text-ph);margin-bottom:2px}
+  .page-header-left .page-title{font-size:28px;font-weight:700;letter-spacing:-.5px}
+  .page-header-left .page-title .emoji{margin-right:8px}
+
+  /* 日期切换 */
+  .date-switcher{display:flex;align-items:center;gap:8px}
+  .date-btn{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+  .date-btn:hover{background:var(--bg-hover)}
+  .date-today-btn{padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer;font-size:12px;font-family:inherit;color:var(--text-light);transition:all .15s}
+  .date-today-btn:hover{background:var(--bg-hover);color:var(--text)}
+
+  /* === 完成度面板 === */
+  .completion-panel{display:flex;align-items:center;gap:20px;padding:16px 20px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);margin-bottom:20px}
+  .completion-ring{position:relative;width:64px;height:64px;flex-shrink:0}
+  .completion-ring svg{transform:rotate(-90deg)}
+  .completion-ring .pct{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:18px;font-weight:700}
+  .completion-info{flex:1}
+  .completion-info .label{font-size:12px;color:var(--text-light);margin-bottom:4px}
+  .completion-info .detail{font-size:13px;color:var(--text)}
+  .completion-stats{display:flex;gap:16px}
+  .completion-stat{text-align:center}
+  .completion-stat .num{font-size:20px;font-weight:700}
+  .completion-stat .lbl{font-size:11px;color:var(--text-light)}
+
+  /* === 对比表 === */
+  .compare-table{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+  .compare-table-header{display:grid;grid-template-columns:1fr 1fr 100px;background:var(--bg-sidebar);border-bottom:1px solid var(--border)}
+  .compare-table-header > div{padding:8px 12px;font-size:12px;font-weight:600;color:var(--text-light);letter-spacing:.5px}
+  .compare-table-header > div:nth-child(3){text-align:center}
+  .compare-row{display:grid;grid-template-columns:1fr 1fr 100px;border-bottom:1px solid var(--border-light);min-height:48px;transition:background .15s}
+  .compare-row:last-child{border-bottom:none}
+  .compare-row:hover{background:var(--bg-hover)}
+  .compare-cell{padding:6px 12px;display:flex;align-items:center;gap:6px;font-size:13px}
+  .compare-cell.plan{border-right:1px solid var(--border-light)}
+  .compare-cell.actual{border-right:1px solid var(--border-light)}
+  .compare-cell.status{justify-content:center}
+
+  .cell-time{font-variant-numeric:tabular-nums;color:var(--text-light);font-weight:500;font-size:12px;flex-shrink:0;min-width:85px}
+  .cell-content{flex:1;color:var(--text)}
+  .cell-input{border:none;background:transparent;font-size:13px;font-family:inherit;color:inherit;outline:none;padding:2px 4px;border-radius:3px;width:100%}
+  .cell-input:focus{background:var(--bg-input)}
+  .cell-input::placeholder{color:var(--text-ph)}
+  .cell-time-input{border:none;background:transparent;font-size:12px;font-family:inherit;color:var(--text-light);outline:none;padding:2px 4px;border-radius:3px;width:90px;font-variant-numeric:tabular-nums}
+  .cell-time-input:focus{background:var(--bg-input)}
+
+  /* tag */
+  .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:3px;font-weight:600;white-space:nowrap}
+  .tag-study{background:var(--purple-bg);color:var(--purple)}
+  .tag-work{background:var(--accent-bg);color:var(--accent)}
+  .tag-fun{background:var(--yellow-bg);color:var(--yellow)}
+  .tag-exercise{background:var(--green-bg);color:var(--green)}
+  .tag-rest{background:var(--orange-bg);color:var(--orange)}
+  .tag-other{background:var(--bg-hover);color:var(--text-light)}
+  .tag-select{border:none;outline:none;font-size:10px;font-weight:600;border-radius:3px;padding:1px 14px 1px 6px;cursor:pointer;-webkit-appearance:none;-moz-appearance:none;appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%23999' d='M4 5L1 2h6z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px center}
+  .tag-select.tag-study{background-color:var(--purple-bg)!important;color:var(--purple)!important}
+  .tag-select.tag-work{background-color:var(--accent-bg)!important;color:var(--accent)!important}
+  .tag-select.tag-fun{background-color:var(--yellow-bg)!important;color:var(--yellow)!important}
+  .tag-select.tag-exercise{background-color:var(--green-bg)!important;color:var(--green)!important}
+  .tag-select.tag-rest{background-color:var(--orange-bg)!important;color:var(--orange)!important}
+  .tag-select.tag-other{background-color:var(--bg-hover)!important;color:var(--text-light)!important}
+
+  /* 状态标记 */
+  .status-badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap;cursor:pointer;transition:all .15s}
+  .status-badge:hover{filter:brightness(.92)}
+  .status-match{background:var(--green-bg);color:var(--green)}
+  .status-early{background:var(--accent-bg);color:var(--accent)}
+  .status-miss{background:var(--red-bg);color:var(--red)}
+  .status-overtime{background:var(--orange-bg);color:var(--orange)}
+  .status-unplanned{background:var(--yellow-bg);color:var(--yellow)}
+  .status-empty{color:var(--text-ph);font-size:12px;cursor:pointer}
+  .status-none{background:var(--bg-hover);color:var(--text-light)}
+
+  /* 状态下拉 */
+  .status-select{border:none;outline:none;font-size:11px;font-weight:600;border-radius:10px;padding:2px 16px 2px 8px;cursor:pointer;-webkit-appearance:none;-moz-appearance:none;appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%23999' d='M4 5L1 2h6z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px center}
+  .status-select.status-match{background-color:var(--green-bg)!important;color:var(--green)!important}
+  .status-select.status-early{background-color:var(--accent-bg)!important;color:var(--accent)!important}
+  .status-select.status-miss{background-color:var(--red-bg)!important;color:var(--red)!important}
+  .status-select.status-overtime{background-color:var(--orange-bg)!important;color:var(--orange)!important}
+  .status-select.status-unplanned{background-color:var(--yellow-bg)!important;color:var(--yellow)!important}
+  .status-select.status-none{background-color:var(--bg-hover)!important;color:var(--text-light)!important}
+
+  .row-delete{opacity:0;color:var(--text-ph);cursor:pointer;font-size:14px;transition:opacity .15s;flex-shrink:0}
+  .compare-row:hover .row-delete{opacity:1}
+  .row-delete:hover{color:var(--red)}
+
+  .compare-add-row{display:grid;grid-template-columns:1fr 1fr 100px;border-bottom:1px solid var(--border-light)}
+  .compare-add-cell{padding:6px 12px;display:flex;align-items:center}
+  .add-line-btn{font-size:12px;color:var(--text-ph);cursor:pointer;padding:4px 8px;border-radius:4px;transition:all .15s}
+  .add-line-btn:hover{color:var(--accent);background:var(--accent-bg)}
+
+  /* === 工作流引导 === */
+  .workflow-guide{padding:32px 20px;text-align:center;border:2px dashed var(--border);border-radius:var(--radius);margin-bottom:20px}
+  .workflow-guide .icon{font-size:36px;margin-bottom:12px}
+  .workflow-guide .title{font-size:16px;font-weight:600;margin-bottom:8px}
+  .workflow-guide .desc{font-size:13px;color:var(--text-light);margin-bottom:16px}
+  .workflow-guide .btn{display:inline-block;padding:8px 24px;border-radius:6px;background:var(--accent);color:#fff;font-size:13px;cursor:pointer;border:none;font-family:inherit;transition:background .15s}
+  .workflow-guide .btn:hover{background:#1a6fc7}
+  .workflow-steps{display:flex;gap:24px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  .workflow-step{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-light)}
+  .workflow-step .num{width:20px;height:20px;border-radius:50%;background:var(--border);color:var(--text);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+  .workflow-step.active .num{background:var(--accent);color:#fff}
+
+  /* === 下方区域 === */
+  .bottom-section{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;margin-bottom:20px}
+  .card{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);overflow:hidden}
+  .card-header{padding:10px 16px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .card-body{padding:8px 0}
+
+  /* Todo */
+  .todo-item{display:flex;align-items:center;gap:8px;padding:5px 16px;cursor:pointer;transition:background .1s}
+  .todo-item:hover{background:var(--bg-hover)}
+  .todo-check{width:16px;height:16px;border:1.5px solid var(--text-ph);border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
+  .todo-check.done{background:var(--accent);border-color:var(--accent)}
+  .todo-check.done::after{content:'✓';color:#fff;font-size:11px;font-weight:700}
+  .todo-text{font-size:13px;border:none;background:transparent;outline:none;font-family:inherit;color:inherit;flex:1}
+  .todo-text.done{color:var(--text-ph);text-decoration:line-through}
+  .todo-delete{opacity:0;color:var(--text-ph);cursor:pointer;font-size:13px;transition:opacity .15s}
+  .todo-item:hover .todo-delete{opacity:1} .todo-delete:hover{color:var(--red)}
+  .todo-add{padding:6px 16px;color:var(--text-ph);cursor:pointer;font-size:12px;transition:background .1s}
+  .todo-add:hover{background:var(--bg-hover);color:var(--text)}
+
+  /* AI 复盘 */
+  .review-card .card-body{padding:14px 16px}
+  .review-text{font-size:13.5px;line-height:1.8;color:var(--text)}
+  .review-text p{margin-bottom:8px} .review-text p:last-child{margin-bottom:0}
+  .review-text strong{font-weight:600}
+  .ai-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--purple-bg);color:var(--purple);font-weight:500;margin-left:auto}
+  .ai-generate-btn{margin-left:auto;font-size:12px;font-weight:600;color:var(--purple);background:var(--purple-bg);border:1px solid rgba(105,64,165,.2);border-radius:4px;padding:3px 12px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap}
+  .ai-generate-btn:hover{background:rgba(105,64,165,.15)} .ai-generate-btn:disabled{opacity:.5;cursor:wait}
+  .review-edit-btn{font-size:12px;color:var(--text-light);cursor:pointer;padding:2px 8px;border-radius:4px;transition:background .15s}
+  .review-edit-btn:hover{background:var(--bg-hover)}
+  .review-textarea{width:100%;min-height:120px;border:1px solid var(--border);border-radius:4px;padding:10px;font-size:13.5px;font-family:inherit;line-height:1.8;color:var(--text);outline:none;resize:vertical;background:var(--bg-input)}
+  .review-textarea:focus{border-color:var(--accent);background:var(--bg)}
+
+  /* 统计 */
+  .stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .stat-card{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+  .stat-label{font-size:11px;color:var(--text-light);display:flex;align-items:center;gap:5px}
+  .stat-dot{width:8px;height:8px;border-radius:50%}
+  .stat-value{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat-bar{height:4px;border-radius:2px;margin-top:3px;background:var(--border-light);overflow:hidden}
+  .stat-bar-fill{height:100%;border-radius:2px}
+
+  /* 页面切换 */
+  .page{display:none} .page.active{display:block}
+  .placeholder-page{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;color:var(--text-ph)}
+  .placeholder-page .icon{font-size:48px;margin-bottom:16px} .placeholder-page .text{font-size:16px}
+
+  /* 日历 */
+  .calendar-card{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;max-width:560px;margin:0 auto}
+  .cal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border-light)}
+  .cal-title{font-size:18px;font-weight:700}
+  .cal-nav{display:flex;gap:8px}
+  .cal-btn{width:28px;height:28px;border-radius:4px;border:none;background:var(--bg-hover);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:background .15s}
+  .cal-btn:hover{background:var(--border)}
+  .cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);padding:8px 12px 4px}
+  .cal-weekday{text-align:center;font-size:12px;color:var(--text-ph);font-weight:500;padding:4px}
+  .cal-days{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 12px 16px;gap:2px}
+  .cal-day{aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;transition:all .15s;position:relative}
+  .cal-day:hover{background:var(--bg-hover)} .cal-day.other-month{color:var(--text-ph);opacity:.4}
+  .cal-day.today{font-weight:700;color:var(--accent)} .cal-day.today::after{content:'';position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+  .cal-day.has-record{background:var(--green-bg);color:var(--green);font-weight:600}
+  .cal-day.has-record.today{background:var(--accent-bg);color:var(--accent)}
+  .cal-day.selected{background:var(--accent);color:#fff;font-weight:700} .cal-day.selected::after{background:#fff}
+  .cal-legend{display:flex;gap:16px;padding:0 20px 16px;font-size:12px;color:var(--text-light)}
+  .cal-legend-item{display:flex;align-items:center;gap:4px} .cal-legend-dot{width:10px;height:10px;border-radius:3px}
+
+  /* 习惯 */
+  .habit-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px}
+  .habit-day{aspect-ratio:1;border-radius:4px;background:var(--border-light);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text-light);cursor:pointer;transition:all .15s}
+  .habit-day.done{background:var(--green);color:#fff} .habit-day:hover{transform:scale(1.05)}
+  .habit-row{margin-bottom:20px}
+  .habit-name{font-size:13px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  .habit-streak{font-size:11px;color:var(--orange);font-weight:500}
+
+  /* === 周计划页 === */
+  .week-dates{display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap}
+  .week-date-chip{padding:4px 10px;border-radius:6px;border:1px solid var(--border);font-size:12px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px}
+  .week-date-chip:hover{background:var(--bg-hover)}
+  .week-date-chip.today{border-color:var(--accent);color:var(--accent);font-weight:600}
+  .week-date-chip.has-record{background:var(--green-bg);color:var(--green);border-color:transparent}
+  .week-date-chip.has-record.today{background:var(--accent-bg);color:var(--accent)}
+
+  .week-picker-popup{position:absolute;top:100%;left:0;margin-top:4px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.12);padding:12px;z-index:100;display:none}
+  .week-picker-popup.show{display:block}
+
+  .week-task-row{display:flex;align-items:center;gap:8px;padding:6px 16px;transition:background .1s}
+  .week-task-row:hover{background:var(--bg-hover)}
+  .week-task-check{width:16px;height:16px;border:1.5px solid var(--text-ph);border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s;cursor:pointer}
+  .week-task-check.done{background:var(--accent);border-color:var(--accent)}
+  .week-task-check.done::after{content:'✓';color:#fff;font-size:11px;font-weight:700}
+  .week-task-text{font-size:13px;border:none;background:transparent;outline:none;font-family:inherit;color:inherit;flex:1;min-width:0}
+  .week-task-text.done{color:var(--text-ph);text-decoration:line-through}
+  .week-task-day{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--bg-hover);color:var(--text-light);border:none;outline:none;cursor:pointer;font-family:inherit;-webkit-appearance:none;-moz-appearance:none;appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%23999' d='M4 5L1 2h6z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 2px center;padding-right:16px}
+  .week-task-time{font-size:11px;border:1px solid var(--border);border-radius:4px;padding:2px 6px;color:var(--text-light);outline:none;font-family:inherit;width:70px}
+  .week-task-delete{opacity:0;color:var(--text-ph);cursor:pointer;font-size:13px;transition:opacity .15s}
+  .week-task-row:hover .week-task-delete{opacity:1} .week-task-delete:hover{color:var(--red)}
+
+  .week-habit-table{width:100%;border-collapse:collapse}
+  .week-habit-table th{font-size:11px;color:var(--text-ph);font-weight:500;padding:4px 6px;text-align:center}
+  .week-habit-table th:first-child{text-align:left;width:auto}
+  .week-habit-table td{padding:4px 6px;text-align:center}
+  .week-habit-table td:first-child{text-align:left}
+  .wh-name{font-size:13px;font-weight:600;display:flex;align-items:center;gap:4px}
+  .wh-check{width:24px;height:24px;border-radius:4px;border:1.5px solid var(--border);cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;justify-content:center}
+  .wh-check:hover{border-color:var(--text-light)}
+  .wh-check.done{background:var(--green);border-color:var(--green)}
+  .wh-check.done::after{content:'✓';color:#fff;font-size:12px;font-weight:700}
+  .wh-delete{opacity:0;color:var(--text-ph);cursor:pointer;font-size:12px;margin-left:4px;transition:opacity .15s}
+  .week-habit-table tr:hover .wh-delete{opacity:1} .wh-delete:hover{color:var(--red)}
+  .wh-add-name{border:none;background:transparent;outline:none;font-size:12px;color:var(--text-ph);font-family:inherit;width:100%;padding:4px 0}
+  .wh-add-name:focus{color:var(--text)}
+  .wh-add-row{display:flex;align-items:center;gap:6px;padding:6px 0}
+  .wh-add-input{flex:1;border:1px dashed var(--border);border-radius:4px;padding:4px 8px;font-size:12px;font-family:inherit;outline:none;color:var(--text);background:var(--bg-input)}
+  .wh-add-input:focus{border-color:var(--accent);border-style:solid}
+  .wh-add-input::placeholder{color:var(--text-ph)}
+  .wh-add-btn{font-size:12px;padding:4px 12px;border-radius:4px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-family:inherit;white-space:nowrap;transition:background .15s}
+  .wh-add-btn:hover{background:#1a6fc7}
+
+  /* 折线图 */
+  .chart-container{position:relative;width:100%;height:180px;margin:8px 0}
+  .chart-svg{width:100%;height:100%;overflow:visible}
+  .chart-grid line{stroke:var(--border-light);stroke-width:1}
+  .chart-axis text{font-size:10px;fill:var(--text-ph)}
+  .chart-axis-text{font-size:10px;fill:var(--text-ph)}
+  .chart-line{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .chart-dot{stroke:#fff;stroke-width:1.5}
+  .chart-label{font-size:10px;fill:var(--text-light);font-weight:600}
+  .chart-legend{display:flex;gap:16px;padding:0 16px 12px;font-size:12px;color:var(--text-light)}
+  .chart-legend-item{display:flex;align-items:center;gap:4px}
+  .chart-legend-line{width:16px;height:3px;border-radius:2px}
+
+  /* 睡眠表格 */
+  .sleep-table{width:100%;border-collapse:collapse;font-size:13px}
+  .sleep-table th{font-size:11px;color:var(--text-ph);font-weight:500;padding:8px 10px;text-align:center;border-bottom:1px solid var(--border)}
+  .sleep-table th:first-child{text-align:left}
+  .sleep-table td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--border-light)}
+  .sleep-table td:first-child{text-align:left;font-weight:600;color:var(--text-light)}
+  .sleep-input{border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;font-family:inherit;color:var(--text);outline:none;width:70px;text-align:center}
+  .sleep-input:focus{border-color:var(--accent)}
+  .sleep-duration{font-weight:700;font-size:14px}
+  .sleep-duration.good{color:var(--green)} .sleep-duration.ok{color:var(--yellow)} .sleep-duration.bad{color:var(--red)}
+
+  .note-block{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;position:relative;transition:border-color .15s}
+  .note-block:hover{border-color:var(--text-ph)}
+  .note-block .note-type{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:600;margin-bottom:6px;display:inline-block}
+  .note-type-link{background:var(--accent-bg);color:var(--accent)}
+  .note-type-text{background:var(--purple-bg);color:var(--purple)}
+  .note-textarea{width:100%;border:none;outline:none;font-size:13px;font-family:inherit;line-height:1.7;color:var(--text);background:transparent;resize:vertical;min-height:40px}
+  .note-link-input{width:100%;border:none;outline:none;font-size:13px;font-family:inherit;color:var(--accent);background:transparent}
+  .note-link-input:focus{color:var(--text)}
+  .note-delete{position:absolute;top:8px;right:8px;opacity:0;color:var(--text-ph);cursor:pointer;font-size:13px;transition:opacity .15s}
+  .note-block:hover .note-delete{opacity:1} .note-delete:hover{color:var(--red)}
+  .note-add-row{display:flex;gap:8px;padding:8px 0}
+  .note-add-btn{font-size:12px;padding:6px 12px;border-radius:4px;border:1px solid var(--border);background:var(--bg);cursor:pointer;font-family:inherit;color:var(--text-light);transition:all .15s}
+  .note-add-btn:hover{background:var(--bg-hover);color:var(--text)}
+
+  .week-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .week-stat-card{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+  .week-stat-label{font-size:11px;color:var(--text-light);margin-bottom:4px}
+  .week-stat-value{font-size:22px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="main">
+  <div class="main-inner">
+
+    <!-- ===== 当日记录 ===== -->
+    <div class="page active" id="page-record">
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-date" id="recordDate"></div>
+          <div class="page-title"><span class="emoji">📝</span>当日记录</div>
+        </div>
+        <div class="date-switcher">
+          <button class="date-btn" onclick="changeDate(-1)">‹</button>
+          <div class="date-picker-wrapper">
+            <button class="date-today-btn" onclick="toggleDatePicker()" id="datePickerBtn">📅 选择日期</button>
+            <div class="date-picker-popup" id="datePickerPopup">
+              <div class="dp-header">
+                <div class="dp-title" id="dpTitle"></div>
+                <div class="dp-nav">
+                  <button class="dp-btn" onclick="dpChangeMonth(-1)">‹</button>
+                  <button class="dp-btn" onclick="dpGoToday()">今</button>
+                  <button class="dp-btn" onclick="dpChangeMonth(1)">›</button>
+                </div>
+              </div>
+              <div class="dp-weekdays"><div class="dp-wd">一</div><div class="dp-wd">二</div><div class="dp-wd">三</div><div class="dp-wd">四</div><div class="dp-wd">五</div><div class="dp-wd">六</div><div class="dp-wd">日</div></div>
+              <div class="dp-days" id="dpDays"></div>
+            </div>
+          </div>
+          <button class="date-btn" onclick="changeDate(1)">›</button>
+        </div>
+      </div>
+      <div id="recordContent"></div>
+    </div>
+
+    <!-- ===== 日历 ===== -->
+    <div class="page" id="page-calendar">
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-date" id="calPageDate"></div>
+          <div class="page-title"><span class="emoji">🗓️</span>日历</div>
+        </div>
+      </div>
+      <div class="calendar-card">
+        <div class="cal-header">
+          <div class="cal-title" id="calTitle"></div>
+          <div class="cal-nav">
+            <button class="cal-btn" onclick="changeMonth(-1)">‹</button>
+            <button class="cal-btn" onclick="goTodayCal()">今</button>
+            <button class="cal-btn" onclick="changeMonth(1)">›</button>
+          </div>
+        </div>
+        <div class="cal-weekdays"><div class="cal-weekday">一</div><div class="cal-weekday">二</div><div class="cal-weekday">三</div><div class="cal-weekday">四</div><div class="cal-weekday">五</div><div class="cal-weekday">六</div><div class="cal-weekday">日</div></div>
+        <div class="cal-days" id="calDays"></div>
+        <div class="cal-legend">
+          <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--green-bg)"></div>有记录</div>
+          <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--accent)"></div>今天</div>
+          <div class="cal-legend-item">点击日期查看/编辑</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 周 ===== -->
+    <div class="page" id="page-week">
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-date" id="weekDateRange"></div>
+          <div class="page-title"><span class="emoji">📆</span>周计划</div>
+        </div>
+        <div class="date-switcher" style="position:relative">
+          <button class="date-btn" onclick="changeWeek(-1)">‹</button>
+          <button class="date-today-btn" onclick="toggleWeekPicker()" id="weekPickerBtn">📅 选择周</button>
+          <div class="week-picker-popup" id="weekPickerPopup">
+            <div class="dp-header">
+              <div class="dp-title" id="wpTitle"></div>
+              <div class="dp-nav">
+                <button class="dp-btn" onclick="wpChangeMonth(-1)">‹</button>
+                <button class="dp-btn" onclick="wpGoThisWeek()">今</button>
+                <button class="dp-btn" onclick="wpChangeMonth(1)">›</button>
+              </div>
+            </div>
+            <div class="dp-weekdays"><div class="dp-wd">一</div><div class="dp-wd">二</div><div class="dp-wd">三</div><div class="dp-wd">四</div><div class="dp-wd">五</div><div class="dp-wd">六</div><div class="dp-wd">日</div></div>
+            <div class="dp-days" id="wpDays"></div>
+            <div style="font-size:11px;color:var(--text-ph);padding-top:8px;border-top:1px solid var(--border-light);margin-top:4px">点击任意日期跳转到那一周</div>
+          </div>
+          <button class="date-btn" onclick="changeWeek(1)">›</button>
+        </div>
+      </div>
+
+      <!-- 本周日期条 -->
+      <div class="week-dates" id="weekDateChips"></div>
+
+      <!-- 本周统计 -->
+      <div class="week-summary" id="weekSummary"></div>
+
+      <div class="bottom-section">
+        <!-- 周任务 Todo -->
+        <div class="card">
+          <div class="card-header">📋 周任务 <span class="ai-tag" style="background:var(--accent-bg);color:var(--accent);margin-left:auto">可设定日期+时间</span></div>
+          <div class="card-body" id="weekTaskList"></div>
+          <div class="todo-add" onclick="addWeekTask()">+ 添加任务</div>
+        </div>
+
+        <!-- 本周随笔 -->
+        <div class="card">
+          <div class="card-header">📝 本周随笔</div>
+          <div class="card-body" style="padding:8px 16px" id="weekNotes"></div>
+          <div class="note-add-row" style="padding:8px 16px 12px">
+            <button class="note-add-btn" onclick="addWeekNote('text')">+ 文字</button>
+            <button class="note-add-btn" onclick="addWeekNote('link')">+ 链接</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 习惯打卡 -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header">🔥 习惯打卡 <span style="font-size:11px;color:var(--text-light);margin-left:auto">周一至周日</span></div>
+        <div class="card-body" style="padding:12px 16px" id="weekHabits"></div>
+      </div>
+
+      <!-- 学习/工作时间折线图 -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header">📊 每日学习/工作时间</div>
+        <div class="card-body" style="padding:12px 16px">
+          <div class="chart-container" id="weekChart"></div>
+          <div class="chart-legend">
+            <div class="chart-legend-item"><div class="chart-legend-line" style="background:#6940a5"></div>学习</div>
+            <div class="chart-legend-item"><div class="chart-legend-line" style="background:#2383e2"></div>工作</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 睡眠时间表 -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header">😴 睡眠时间表 <span style="font-size:11px;color:var(--text-light);margin-left:auto">自动计算睡眠时长</span></div>
+        <div class="card-body" style="padding:0 16px 12px" id="weekSleepTable"></div>
+      </div>
+
+      <!-- AI 周复盘 -->
+      <div class="card review-card">
+        <div class="card-header">
+          <span>🤖 AI周复盘</span>
+          <span class="ai-tag">AI</span>
+          <button class="ai-generate-btn" id="weekAiGenBtn" onclick="generateWeekReview()">⚡ 一键AI周复盘</button>
+        </div>
+        <div class="card-body" id="weekReviewBody"></div>
+      </div>
+    </div>
+
+    <!-- ===== 月 ===== -->
+    <div class="page" id="page-month">
+      <div class="page-header"><div class="page-header-left"><div class="page-date">2026年7月</div><div class="page-title"><span class="emoji">📅</span>月计划</div></div></div>
+      <div class="placeholder-page"><div class="icon">📅</div><div class="text">月计划视图开发中</div></div>
+    </div>
+
+    <!-- ===== 习惯打卡 ===== -->
+    <div class="page" id="page-habit">
+      <div class="page-header"><div class="page-header-left"><div class="page-date">习惯打卡 · 7月</div><div class="page-title"><span class="emoji">🔥</span>习惯打卡</div></div></div>
+      <div class="card"><div class="card-body" style="padding:20px" id="habitBody"></div></div>
+    </div>
+
+  </div>
+</div>
+
+<div class="sidebar">
+  <div class="nav-item active" data-page="record">📝<span class="tooltip">当日记录</span></div>
+  <div class="nav-item" data-page="calendar">🗓️<span class="tooltip">日历</span></div>
+  <div class="nav-item" data-page="week">📆<span class="tooltip">周计划</span></div>
+  <div class="nav-item" data-page="month">📅<span class="tooltip">月计划</span></div>
+  <div class="nav-spacer"></div>
+  <div class="nav-item" data-page="habit">🔥<span class="tooltip">习惯打卡</span></div>
+</div>
+
+<script>
+const tagNames = {study:'学习',work:'工作',fun:'娱乐',exercise:'运动',rest:'休息',other:'其他'};
+
+// === 示例数据 ===
+const records = {
+  '2026-07-04': {
+    plan: [
+      {time:'07:00 - 08:00',content:'起床 · 早饭 · 洗漱',tag:'rest'},
+      {time:'08:00 - 09:30',content:'高数复习 · 多元函数',tag:'study'},
+      {time:'09:30 - 10:00',content:'休息',tag:'rest'},
+      {time:'10:00 - 11:30',content:'英语阅读 · 真题精读',tag:'study'},
+      {time:'11:30 - 14:00',content:'午饭 · 午休',tag:'rest'},
+      {time:'14:00 - 16:00',content:'编程项目 · 写代码',tag:'work'},
+      {time:'16:00 - 17:00',content:'运动 · 跑步',tag:'exercise'},
+      {time:'17:00 - 19:00',content:'晚饭 · 自由时间',tag:'rest'},
+      {time:'19:00 - 21:00',content:'专业课预习',tag:'study'},
+      {time:'21:00 - 22:00',content:'日记 · 复盘 · 阅读',tag:'other'},
+    ],
+    actual: [
+      {time:'07:30 - 08:15',content:'起床 · 早饭（晚起30min）',tag:'rest',diff:'overtime'},
+      {time:'08:15 - 09:45',content:'高数复习 · 多元函数',tag:'study',diff:'match'},
+      {time:'09:45 - 10:15',content:'休息',tag:'rest',diff:'match'},
+      {time:'10:15 - 12:00',content:'英语阅读 · 真题精读（+30min）',tag:'study',diff:'overtime'},
+      {time:'12:00 - 14:30',content:'午饭 · 午休（+30min）',tag:'rest',diff:'overtime'},
+      {time:'14:30 - 15:10',content:'编程项目 · 写代码（仅40min）',tag:'work',diff:'miss'},
+      {time:'15:10 - 16:30',content:'刷手机 · 看视频',tag:'fun',diff:'early'},
+      {time:'16:30 - 19:00',content:'晚饭 · 自由时间',tag:'rest',diff:'match'},
+      {time:'19:00 - 20:30',content:'专业课预习（-30min）',tag:'study',diff:'miss'},
+      {time:'20:30 - 22:30',content:'躺平 · 看剧',tag:'fun',diff:'early'},
+    ],
+    todo: [
+      {text:'高数第三章习题',done:true},
+      {text:'英语真题一套',done:true},
+      {text:'编程项目功能开发',done:false},
+      {text:'跑步30分钟',done:false},
+      {text:'专业课预习两章',done:false},
+      {text:'整理笔记',done:true},
+    ],
+    review: '',
+  },
+  '2026-07-03': {
+    plan: [
+      {time:'07:30 - 08:30',content:'起床 · 早饭',tag:'rest'},
+      {time:'08:30 - 11:30',content:'数据结构复习',tag:'study'},
+      {time:'11:30 - 14:00',content:'午饭 · 午休',tag:'rest'},
+      {time:'14:00 - 17:00',content:'刷题 · LeetCode',tag:'study'},
+      {time:'17:00 - 18:00',content:'运动',tag:'exercise'},
+      {time:'18:00 - 20:00',content:'晚饭 · 自由时间',tag:'rest'},
+      {time:'20:00 - 22:00',content:'英语听力练习',tag:'study'},
+    ],
+    actual: [
+      {time:'08:00 - 09:00',content:'起床 · 早饭（晚起30min）',tag:'rest',diff:'miss'},
+      {time:'09:00 - 11:30',content:'数据结构复习',tag:'study',diff:'match'},
+      {time:'11:30 - 14:00',content:'午饭 · 午休',tag:'rest',diff:'match'},
+      {time:'14:00 - 16:00',content:'刷题 · LeetCode（-1h）',tag:'study',diff:'miss'},
+      {time:'16:00 - 18:00',content:'打游戏',tag:'fun',diff:'early'},
+      {time:'18:00 - 20:00',content:'晚饭 · 看剧',tag:'rest',diff:'match'},
+      {time:'20:00 - 22:00',content:'英语听力练习',tag:'study',diff:'match'},
+    ],
+    todo: [
+      {text:'数据结构笔记整理',done:true},
+      {text:'LeetCode 5题',done:true},
+      {text:'运动30分钟',done:false},
+    ],
+    review: '',
+  },
+  '2026-07-02': {
+    plan: [
+      {time:'07:00 - 08:00',content:'起床 · 跑步',tag:'exercise'},
+      {time:'08:00 - 12:00',content:'上课',tag:'study'},
+      {time:'12:00 - 14:00',content:'午饭 · 午休',tag:'rest'},
+      {time:'14:00 - 17:00',content:'图书馆自习',tag:'study'},
+      {time:'17:00 - 19:00',content:'晚饭 · 散步',tag:'rest'},
+      {time:'19:00 - 21:30',content:'小组讨论',tag:'work'},
+    ],
+    actual: [
+      {time:'07:00 - 08:00',content:'起床 · 跑步',tag:'exercise',diff:'match'},
+      {time:'08:00 - 12:00',content:'上课',tag:'study',diff:'match'},
+      {time:'12:00 - 14:00',content:'午饭 · 午休',tag:'rest',diff:'match'},
+      {time:'14:00 - 17:00',content:'图书馆自习',tag:'study',diff:'match'},
+      {time:'17:00 - 19:00',content:'晚饭 · 散步',tag:'rest',diff:'match'},
+      {time:'19:00 - 21:30',content:'小组讨论',tag:'work',diff:'match'},
+    ],
+    todo: [
+      {text:'上课笔记',done:true},
+      {text:'图书馆自习3h',done:true},
+      {text:'小组讨论准备',done:true},
+    ],
+    review: '',
+  },
+};
+
+const habits = [
+  {name:'早起 (7:00前)',icon:'☀️',streak:5,days:[1,1,1,1,1,0,0,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,0,0,1,1,1,0,0,0]},
+  {name:'学习3h+',icon:'📚',streak:12,days:[1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,0]},
+  {name:'运动30min',icon:'🏃',streak:3,days:[1,0,1,1,0,0,1,1,0,1,1,0,0,1,1,0,1,0,0,1,0,1,0,0,1,1,0,0,0,0]},
+  {name:'不看短视频',icon:'🚫',streak:0,days:[0,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0]},
+  {name:'日记复盘',icon:'✍️',streak:8,days:[1,1,1,1,1,0,0,1,1,1,1,1,0,0,1,1,1,1,0,0,1,1,1,0,1,1,1,0,0,0]},
+];
+
+// === 周计划数据 ===
+// weekKey 格式: 'YYYY-WW' (年-周数)
+const weekData = {
+  '2026-27': {
+    tasks: [
+      {text:'完成高数第五章习题',done:true,day:'2026-07-02',time:'14:00'},
+      {text:'英语真题模考一套',done:true,day:'2026-07-03',time:'09:00'},
+      {text:'编程项目中期检查',done:false,day:'2026-07-04',time:'15:00'},
+      {text:'整理本周笔记',done:false,day:'2026-07-05',time:'20:00'},
+      {text:'跑步三次',done:true,day:'',time:''},
+      {text:'联系导师讨论选题',done:false,day:'2026-07-06',time:'10:00'},
+    ],
+    habits: [
+      {name:'早起 (7:00前)',icon:'☀️',days:[1,1,1,1,1,0,0]},
+      {name:'学习3h+',icon:'📚',days:[1,1,1,0,0,0,0]},
+      {name:'运动30min',icon:'🏃',days:[0,1,0,0,0,0,0]},
+      {name:'不看短视频',icon:'🚫',days:[0,0,1,0,0,0,0]},
+    ],
+    notes: [
+      {type:'link',content:'https://www.bilibili.com/video/BV1abc123 — 高数多元函数讲解，讲得很好'},
+      {type:'text',content:'这周状态不太好，周二晚上被手机分心了很久。周三尝试了番茄钟法，效果不错，下周继续用。'},
+      {type:'link',content:'https://github.com/xxx/project — 找到一个不错的开源项目可以参考'},
+    ],
+    review: '',
+    sleep: {
+      '2026-07-02':{wake:'07:00',bed:'23:30'},
+      '2026-07-03':{wake:'08:00',bed:'00:30'},
+      '2026-07-04':{wake:'07:30',bed:'01:00'},
+    },
+  },
+};
+
+// === 日期工具 ===
+let currentDate = '2026-07-04';
+let selectedDate = null;
+let calYear=2026, calMonth=6;
+
+function fmtDate(y,m,d){return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+function parseDate(s){const[y,m,d]=s.split('-').map(Number);return{y,m:m-1,d}}
+function dateOffset(s,delta){const{y,m,d}=parseDate(s);const dt=new Date(y,m,d);dt.setDate(dt.getDate()+delta);return fmtDate(dt.getFullYear(),dt.getMonth(),dt.getDate())}
+function weekdayStr(s){const{y,m,d}=parseDate(s);return['日','一','二','三','四','五','六'][new Date(y,m,d).getDay()]}
+
+// === 渲染当日记录 ===
+function renderRecord(dateStr){
+  const rec = records[dateStr];
+  const{y,m,d}=parseDate(dateStr);
+  document.getElementById('recordDate').textContent=`${y}年${m+1}月${d}日 · 星期${weekdayStr(dateStr)}`;
+  currentDate = dateStr;
+
+  if(!rec){
+    // 空状态：工作流引导
+    document.getElementById('recordContent').innerHTML=`
+      <div class="workflow-guide">
+        <div class="icon">📝</div>
+        <div class="title">这一天还没有记录</div>
+        <div class="desc">先写计划，再记录实际，最后AI帮你复盘</div>
+        <button class="btn" onclick="createRecord('${dateStr}')">开始记录</button>
+        <div class="workflow-steps">
+          <div class="workflow-step"><div class="num">1</div>写计划</div>
+          <div class="workflow-step"><div class="num">2</div>记录实际</div>
+          <div class="workflow-step"><div class="num">3</div>AI复盘</div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 计算完成度：实际学习时间 / 预计学习时间
+  function calcHours(data,tagFilter){
+    return data.reduce((s,r)=>{
+      if(tagFilter&&r.tag!==tagFilter)return s;
+      const p=r.time.split(' - ');if(p.length!==2)return s;
+      const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);
+      const h=(eh*60+em-sh*60-sm)/60;return h>0?s+h:s;
+    },0);
+  }
+  const planStudyHrs=calcHours(rec.plan,'study')+calcHours(rec.plan,'work');
+  const actualStudyHrs=calcHours(rec.actual,'study')+calcHours(rec.actual,'work');
+  const completionRate=planStudyHrs>0?Math.round(actualStudyHrs/planStudyHrs*100):0;
+  // 钟差分：超时100%封顶在100，但不限制额外
+  const cappedRate=Math.min(completionRate,100);
+
+  const planHrs=calcHours(rec.plan), actualHrs=calcHours(rec.actual);
+
+  const diffCounts={match:0,miss:0,early:0,overtime:0,unplanned:0};
+  rec.actual.forEach(r=>{if(r.diff)diffCounts[r.diff]++});
+
+  // 分类统计
+  const tagHrs={};
+  rec.actual.forEach(r=>{
+    const p=r.time.split(' - ');if(p.length!==2)return;
+    const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);
+    const h=(eh*60+em-sh*60-sm)/60;if(h>0)tagHrs[r.tag]=(tagHrs[r.tag]||0)+h;
+  });
+  const totalActualHrs=Object.values(tagHrs).reduce((s,x)=>s+x,0);
+
+  const todoDone=rec.todo.filter(t=>t.done).length, todoTotal=rec.todo.length;
+
+  // 渲染
+  const ringColor=completionRate>=70?'var(--green)':completionRate>=40?'var(--yellow)':'var(--red)';
+  const circumference=2*Math.PI*28;
+  const dashOffset=circumference*(1-completionRate/100);
+
+  document.getElementById('recordContent').innerHTML=`
+    <!-- 完成度面板 -->
+    <div class="completion-panel">
+      <div class="completion-ring">
+        <svg width="64" height="64">
+          <circle cx="32" cy="32" r="28" fill="none" stroke="var(--border-light)" stroke-width="5"/>
+          <circle cx="32" cy="32" r="28" fill="none" stroke="${ringColor}" stroke-width="5"
+            stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}" stroke-linecap="round"/>
+        </svg>
+        <div class="pct" style="color:${ringColor}">${cappedRate}%</div>
+      </div>
+      <div class="completion-info">
+        <div class="label">学习完成度（实际学习 / 计划学习）</div>
+        <div class="detail">计划学习 ${planStudyHrs.toFixed(1)}h · 实际学习 ${actualStudyHrs.toFixed(1)}h · 总时长 ${planHrs.toFixed(1)}/${actualHrs.toFixed(1)}h · Todo ${todoDone}/${todoTotal}</div>
+      </div>
+      <div class="completion-stats">
+        <div class="completion-stat"><div class="num" style="color:var(--green)">${diffCounts.match}</div><div class="lbl">按计划</div></div>
+        <div class="completion-stat"><div class="num" style="color:var(--accent)">${diffCounts.early}</div><div class="lbl">提前完成</div></div>
+        <div class="completion-stat"><div class="num" style="color:var(--red)">${diffCounts.miss}</div><div class="lbl">未完成</div></div>
+        <div class="completion-stat"><div class="num" style="color:var(--orange)">${diffCounts.overtime}</div><div class="lbl">超时</div></div>
+        <div class="completion-stat"><div class="num" style="color:var(--yellow)">${diffCounts.unplanned}</div><div class="lbl">计划外</div></div>
+      </div>
+    </div>
+
+    <!-- 对比表 -->
+    <div class="compare-table">
+      <div class="compare-table-header">
+        <div>📋 计划</div>
+        <div>✅ 实际</div>
+        <div>状态</div>
+      </div>
+      <div id="compareRows"></div>
+      <div class="compare-add-row">
+        <div class="compare-add-cell"><span class="add-line-btn" onclick="addCompareRow('${dateStr}','plan')">+ 计划行</span></div>
+        <div class="compare-add-cell"><span class="add-line-btn" onclick="addCompareRow('${dateStr}','actual')">+ 实际行</span></div>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- Todo + AI复盘 -->
+    <div class="bottom-section">
+      <div class="card">
+        <div class="card-header">📝 Todo</div>
+        <div class="card-body" id="todoList"></div>
+        <div class="todo-add" onclick="addTodo('${dateStr}')">+ 添加待办</div>
+      </div>
+      <div class="card review-card">
+        <div class="card-header">
+          <span>🤖 AI复盘</span>
+          <span class="ai-tag">AI</span>
+          <button class="ai-generate-btn" id="aiGenBtn" onclick="generateReview('${dateStr}')">⚡ 一键AI复盘</button>
+          <span class="review-edit-btn" id="reviewEditBtn" onclick="toggleReviewEdit('${dateStr}')">编辑</span>
+        </div>
+        <div class="card-body" id="reviewBody"></div>
+      </div>
+    </div>
+
+    <!-- 统计 -->
+    <div class="card">
+      <div class="card-header">📊 分类统计</div>
+      <div class="card-body" style="padding:14px">
+        <div class="stats-grid">
+          ${['study','work','fun','exercise','rest','other'].map(t=>{
+            const h=tagHrs[t]||0;
+            const pct=totalActualHrs>0?Math.round(h/totalActualHrs*100):0;
+            const color={study:'#6940a5',work:'#2383e2',fun:'#ab5900',exercise:'#0f7b3a',rest:'#d9730d',other:'#787774'}[t];
+            return `<div class="stat-card"><div class="stat-label"><span class="stat-dot" style="background:${color}"></span>${tagNames[t]}</div><div class="stat-value" style="color:${color}">${h.toFixed(1)}<span style="font-size:12px;color:var(--text-light);font-weight:400">h</span></div><div class="stat-bar"><div class="stat-bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  renderCompareRows(dateStr);
+  renderTodo(rec.todo, dateStr);
+  renderReview(rec.review, dateStr);
+}
+
+// === 对比表行 ===
+function renderCompareRows(dateStr){
+  const rec=records[dateStr];if(!rec)return;
+  const maxLen=Math.max(rec.plan.length,rec.actual.length);
+  let html='';
+  for(let i=0;i<maxLen;i++){
+    const p=rec.plan[i], a=rec.actual[i];
+    html+=`<div class="compare-row">
+      <div class="compare-cell plan">${p?renderCell(dateStr,'plan',i,p):'<span class="status-empty">—</span>'}</div>
+      <div class="compare-cell actual">${a?renderCell(dateStr,'actual',i,a):'<span class="status-empty">—</span>'}</div>
+      <div class="compare-cell status">${renderStatus(a,dateStr,'actual',i)}</div>
+    </div>`;
+  }
+  document.getElementById('compareRows').innerHTML=html;
+}
+
+function renderCell(dateStr,type,idx,r){
+  const tagOpts=Object.entries(tagNames).map(([k,v])=>`<option value="${k}" ${k===r.tag?'selected':''}>${v}</option>`).join('');
+  return `<input class="cell-time-input" value="${r.time}" onchange="updateRow('${dateStr}','${type}',${idx},'time',this.value)">
+    <input class="cell-input" value="${r.content}" placeholder="..." onchange="updateRow('${dateStr}','${type}',${idx},'content',this.value)">
+    <select class="tag-select tag-${r.tag}" onchange="updateRow('${dateStr}','${type}',${idx},'tag',this.value);this.className='tag-select tag-'+this.value">${tagOpts}</select>
+    <span class="row-delete" onclick="deleteRow('${dateStr}','${type}',${idx}')">✕</span>`;
+}
+
+function renderStatus(a,dateStr,type,idx){
+  if(!a)return '<span class="status-empty" onclick="setStatus(\''+dateStr+'\',\''+type+'\','+idx+',\'match\')">+ 标记</span>';
+  const cur=a.diff||'none';
+  const opts=[['match','✓ 按计划'],['early','⚡ 提前完成'],['miss','✕ 未完成'],['overtime','⏰ 超时完成'],['unplanned','⊘ 计划外'],['none','— 无']];
+  return `<select class="status-select status-${cur}" onchange="setStatus('${dateStr}','${type}',${idx},this.value);this.className='status-select status-'+this.value">${opts.map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`).join('')}</select>`;
+}
+
+function setStatus(dateStr,type,idx,val){
+  if(records[dateStr]?.[type]?.[idx]){
+    records[dateStr][type][idx].diff=val==='none'?'':val;
+    renderCompareRows(dateStr);
+    updateCompletion(dateStr);
+  }
+}
+
+function addCompareRow(dateStr,type){
+  if(!records[dateStr])createRecord(dateStr,false);
+  records[dateStr][type].push({time:'00:00 - 00:00',content:'',tag:'other',diff:type==='actual'?'match':''});
+  renderRecord(dateStr);
+}
+function deleteRow(dateStr,type,idx){records[dateStr][type].splice(idx,1);renderRecord(dateStr);}
+function updateRow(dateStr,type,idx,field,val){if(records[dateStr]?.[type]?.[idx])records[dateStr][type][idx][field]=val;}
+
+// === Todo ===
+function renderTodo(todos,dateStr){
+  document.getElementById('todoList').innerHTML=todos.map((t,i)=>`
+    <div class="todo-item">
+      <div class="todo-check ${t.done?'done':''}" onclick="toggleTodo('${dateStr}',${i})"></div>
+      <input class="todo-text ${t.done?'done':''}" value="${t.text.replace(/"/g,'&quot;')}" onchange="updateTodo('${dateStr}',${i},this.value)">
+      <span class="todo-delete" onclick="deleteTodo('${dateStr}',${i})">✕</span>
+    </div>`).join('');
+}
+function toggleTodo(dateStr,i){records[dateStr].todo[i].done=!records[dateStr].todo[i].done;renderTodo(records[dateStr].todo,dateStr);}
+function updateTodo(dateStr,i,val){if(records[dateStr].todo[i])records[dateStr].todo[i].text=val;}
+function deleteTodo(dateStr,i){records[dateStr].todo.splice(i,1);renderTodo(records[dateStr].todo,dateStr);}
+function addTodo(dateStr){if(!records[dateStr])createRecord(dateStr,false);records[dateStr].todo.push({text:'新待办',done:false});renderTodo(records[dateStr].todo,dateStr);}
+
+// === AI 复盘 ===
+let reviewEditing=false, reviewPollTimer=null, currentReviewId=null;
+
+function renderReview(review,dateStr){
+  reviewEditing=false;
+  document.getElementById('reviewEditBtn').textContent='编辑';
+  if(!review){
+    document.getElementById('reviewBody').innerHTML=`<div style="color:var(--text-ph);font-size:13px;padding:8px 0">点击「⚡ 一键AI复盘」生成今日总结</div>`;
+    return;
+  }
+  const formatted=review.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').split('\n\n').map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+  document.getElementById('reviewBody').innerHTML=`<div class="review-text">${formatted}</div>`;
+}
+
+function toggleReviewEdit(dateStr){
+  if(reviewEditing){
+    const ta=document.getElementById('reviewTextarea');
+    if(ta&&records[dateStr])records[dateStr].review=ta.value;
+    renderReview(records[dateStr].review,dateStr);
+  }else{
+    reviewEditing=true;
+    document.getElementById('reviewEditBtn').textContent='保存';
+    const review=records[dateStr]?.review||'';
+    document.getElementById('reviewBody').innerHTML=`<textarea class="review-textarea" id="reviewTextarea">${review.replace(/</g,'&lt;')}</textarea>`;
+    document.getElementById('reviewTextarea').focus();
+  }
+}
+
+function generateReview(dateStr){
+  const rec=records[dateStr];
+  if(!rec||rec.actual.length===0){alert('请先添加实际记录');return;}
+  const btn=document.getElementById('aiGenBtn');
+  if(btn){btn.disabled=true;btn.textContent='⏳ AI分析中...';}
+  currentReviewId=Date.now()+'-'+Math.random().toString(36).slice(2,8);
+  const payload={date:dateStr,actual:rec.actual,plan:rec.plan,todo:rec.todo,requestId:currentReviewId};
+
+  fetch('./api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(r=>r.json()).then(data=>{if(data.ok)startReviewPolling(dateStr);else localGenerateReview(dateStr);})
+    .catch(()=>localGenerateReview(dateStr));
+}
+
+function startReviewPolling(dateStr){
+  if(reviewPollTimer)clearInterval(reviewPollTimer);
+  let attempts=0;const myId=currentReviewId;
+  reviewPollTimer=setInterval(async()=>{
+    if(++attempts>90){
+      clearInterval(reviewPollTimer);reviewPollTimer=null;
+      const btn=document.getElementById('aiGenBtn');if(btn){btn.disabled=false;btn.textContent='⚡ 一键AI复盘';}
+      localGenerateReview(dateStr);return;
+    }
+    try{
+      const r=await fetch('./api/review-status?t='+Date.now());const data=await r.json();
+      if(data.status==='done'&&data.review&&data.requestId===myId){
+        clearInterval(reviewPollTimer);reviewPollTimer=null;
+        records[dateStr].review=data.review;renderReview(data.review,dateStr);
+        const btn=document.getElementById('aiGenBtn');if(btn){btn.disabled=false;btn.textContent='⚡ 一键AI复盘';}
+      }
+    }catch(e){}
+  },2000);
+}
+
+function localGenerateReview(dateStr){
+  const rec=records[dateStr];if(!rec)return;const btn=document.getElementById('aiGenBtn');
+  const deviations=[],diffCounts={match:0,miss:0,early:0,overtime:0,unplanned:0};
+  rec.actual.forEach(r=>{
+    if(r.diff)diffCounts[r.diff]++;
+    const m=r.content.match(/（(.+?)）/g);if(m)m.forEach(x=>deviations.push(x.replace(/[（）]/g,'')));
+  });
+  function calcHours(data,tagFilter){return data.reduce((s,r)=>{if(tagFilter&&r.tag!==tagFilter)return s;const p=r.time.split(' - ');if(p.length!==2)return s;const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);const h=(eh*60+em-sh*60-sm)/60;return h>0?s+h:s;},0);}
+  const planStudyHrs=calcHours(rec.plan,'study')+calcHours(rec.plan,'work');
+  const actualStudyHrs=calcHours(rec.actual,'study')+calcHours(rec.actual,'work');
+  const completionRate=planStudyHrs>0?Math.round(actualStudyHrs/planStudyHrs*100):0;
+  const planHrs=calcHours(rec.plan),actualHrs=calcHours(rec.actual);
+  const tagHrs={};
+  rec.actual.forEach(r=>{const p=r.time.split(' - ');if(p.length!==2)return;const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);const h=(eh*60+em-sh*60-sm)/60;if(h>0)tagHrs[r.tag]=(tagHrs[r.tag]||0)+h;});
+  const todoDone=rec.todo.filter(t=>t.done).length,todoTotal=rec.todo.length;
+
+  let text=`**学习完成度：${completionRate}%**（实际学习 ${actualStudyHrs.toFixed(1)}h / 计划学习 ${planStudyHrs.toFixed(1)}h）\n\n`;
+  text+=`**时间安排总结：**今天总时长 ${actualHrs.toFixed(1)}h，计划 ${planHrs.toFixed(1)}h。`;
+  if(diffCounts.match>0)text+=`${diffCounts.match}个按计划，`;
+  if(diffCounts.early>0)text+=`${diffCounts.early}个提前完成，`;
+  if(diffCounts.miss>0)text+=`${diffCounts.miss}个未完成，`;
+  if(diffCounts.overtime>0)text+=`${diffCounts.overtime}个超时完成，`;
+  if(diffCounts.unplanned>0)text+=`${diffCounts.unplanned}个计划外。`;
+  text+='\n';
+  if(deviations.length>0)text+=`偏差记录：${deviations.join('、')}。\n`;
+  if(tagHrs.fun&&tagHrs.fun>0)text+=`娱乐 ${tagHrs.fun.toFixed(1)}h，`;
+  if(!tagHrs.exercise||tagHrs.exercise===0)text+=`运动 0h，`;
+  text+=`Todo ${todoDone}/${todoTotal}。\n\n`;
+  text+=`**需要改进的地方：**`;
+  const improvements=[];
+  if(diffCounts.miss>2)improvements.push(`${diffCounts.miss}个时段未完成，需要提高执行力`);
+  if(diffCounts.overtime>1)improvements.push(`${diffCounts.overtime}个时段超时，注意控制每个环节的时间`);
+  if(diffCounts.unplanned>0)improvements.push(`${diffCounts.unplanned}个计划外活动打乱了节奏，明天减少分心`);
+  if(tagHrs.fun&&tagHrs.fun>1)improvements.push(`娱乐时间 ${tagHrs.fun.toFixed(1)}h 偏多，建议控制在1h以内`);
+  if(!tagHrs.exercise||tagHrs.exercise===0)improvements.push('今天没有运动，明天安排上');
+  if(deviations.some(d=>d.includes('晚起')))improvements.push('晚起了，明天设闹钟早起');
+  if(completionRate<50)improvements.push('完成度偏低，把重要的事排在上午精力最好的时候');
+  if(improvements.length===0)improvements.push('保持今天的节奏！');
+  text+=improvements.join('；')+'。';
+
+  records[dateStr].review=text;renderReview(text,dateStr);
+  if(btn){btn.disabled=false;btn.textContent='⚡ 一键AI复盘';}
+}
+
+function createRecord(dateStr,navigate=true){
+  if(!records[dateStr])records[dateStr]={plan:[],actual:[],todo:[],review:''};
+  if(navigate)renderRecord(dateStr);
+}
+
+// === 更新完成度（状态改变后局部刷新）===
+function updateCompletion(dateStr){
+  const rec=records[dateStr];if(!rec)return;
+  // 重新渲染整个记录页（简单可靠）
+  renderRecord(dateStr);
+}
+
+// === 日期选择器 ===
+let dpYear=2026,dpMonth=6;
+function toggleDatePicker(){
+  const popup=document.getElementById('datePickerPopup');
+  if(popup.classList.contains('show')){popup.classList.remove('show');return;}
+  const{y,m}=parseDate(currentDate);dpYear=y;dpMonth=m;
+  renderDatePicker();
+  popup.classList.add('show');
+}
+function renderDatePicker(){
+  const monthNames=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  document.getElementById('dpTitle').textContent=`${dpYear}年 ${monthNames[dpMonth]}`;
+  const firstDay=new Date(dpYear,dpMonth,1),lastDay=new Date(dpYear,dpMonth+1,0);
+  const startWk=(firstDay.getDay()+6)%7,daysInMonth=lastDay.getDate(),prevDays=new Date(dpYear,dpMonth,0).getDate();
+  const today=new Date(),todayStr=fmtDate(today.getFullYear(),today.getMonth(),today.getDate());
+  let html='';
+  for(let i=startWk-1;i>=0;i--)html+=`<div class="dp-day other">${prevDays-i}</div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=fmtDate(dpYear,dpMonth,d),cls=['dp-day'];
+    if(ds===todayStr)cls.push('today');
+    if(ds===currentDate)cls.push('selected');
+    if(records[ds])cls.push('has-rec');
+    html+=`<div class="${cls.join(' ')}" onclick="dpSelect('${ds}')">${d}</div>`;
+  }
+  const total=startWk+daysInMonth,rem=(7-total%7)%7;
+  for(let d=1;d<=rem;d++)html+=`<div class="dp-day other">${d}</div>`;
+  document.getElementById('dpDays').innerHTML=html;
+}
+function dpChangeMonth(delta){dpMonth+=delta;if(dpMonth<0){dpMonth=11;dpYear--}if(dpMonth>11){dpMonth=0;dpYear++}renderDatePicker();}
+function dpGoToday(){const t=new Date();dpYear=t.getFullYear();dpMonth=t.getMonth();renderDatePicker();}
+function dpSelect(ds){document.getElementById('datePickerPopup').classList.remove('show');renderRecord(ds);}
+
+// 点击外部关闭日期选择器
+document.addEventListener('click',(e)=>{
+  const popup=document.getElementById('datePickerPopup');
+  const btn=document.getElementById('datePickerBtn');
+  if(popup&&popup.classList.contains('show')&&!popup.contains(e.target)&&e.target!==btn)popup.classList.remove('show');
+});
+
+// === 日期切换 ===
+function changeDate(delta){renderRecord(dateOffset(currentDate,delta));}
+function goToday(){const t=new Date();renderRecord(fmtDate(t.getFullYear(),t.getMonth(),t.getDate()));}
+
+// === 日历 ===
+function renderCalendar(){
+  const monthNames=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  document.getElementById('calTitle').textContent=`${calYear}年 ${monthNames[calMonth]}`;
+  document.getElementById('calPageDate').textContent=`${calYear}年${monthNames[calMonth]}`;
+  const firstDay=new Date(calYear,calMonth,1),lastDay=new Date(calYear,calMonth+1,0);
+  const startWk=(firstDay.getDay()+6)%7,daysInMonth=lastDay.getDate(),prevDays=new Date(calYear,calMonth,0).getDate();
+  const today=new Date(),todayStr=fmtDate(today.getFullYear(),today.getMonth(),today.getDate());
+  let html='';
+  for(let i=startWk-1;i>=0;i--)html+=`<div class="cal-day other-month">${prevDays-i}</div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=fmtDate(calYear,calMonth,d),cls=['cal-day'];
+    if(ds===todayStr)cls.push('today');
+    if(records[ds])cls.push('has-record');
+    if(ds===selectedDate)cls.push('selected');
+    html+=`<div class="${cls.join(' ')}" onclick="calSelect('${ds}')">${d}</div>`;
+  }
+  const total=startWk+daysInMonth,rem=(7-total%7)%7;
+  for(let d=1;d<=rem;d++)html+=`<div class="cal-day other-month">${d}</div>`;
+  document.getElementById('calDays').innerHTML=html;
+}
+function changeMonth(delta){calMonth+=delta;if(calMonth<0){calMonth=11;calYear--}if(calMonth>11){calMonth=0;calYear++}renderCalendar();}
+function goTodayCal(){const t=new Date();calYear=t.getFullYear();calMonth=t.getMonth();renderCalendar();}
+function calSelect(ds){selectedDate=ds;renderCalendar();switchPage('record');renderRecord(ds);}
+
+// === 周计划 ===
+let currentWeekRef = null; // {year, week, monday: Date}
+let wpYear=2026, wpMonth=6; // week picker month view
+
+function getWeekNumber(d){
+  const date=new Date(d);date.setHours(0,0,0,0);
+  date.setDate(date.getDate()+3-((date.getDay()+6)%7));
+  const week1=new Date(date.getFullYear(),0,4);
+  return 1+Math.round(((date-week1)/86400000-3+((week1.getDay()+6)%7))/7);
+}
+function getMondayOfWeek(year,week){
+  const jan1=new Date(year,0,1);
+  const days=(week-1)*7;
+  const monday=new Date(jan1);monday.setDate(monday.getDate()+days);
+  const adj=((monday.getDay()+6)%7);
+  monday.setDate(monday.getDate()-adj);
+  return monday;
+}
+function getWeekKey(year,week){return year+'-'+String(week).padStart(2,'0');}
+function getWeekDates(monday){
+  const dates=[];for(let i=0;i<7;i++){const d=new Date(monday);d.setDate(d.getDate()+i);dates.push(d);}
+  return dates;
+}
+function fmtDateShort(d){return `${d.getMonth()+1}/${d.getDate()}`;}
+function weekOfDate(dateStr){const{y,m,d}=parseDate(dateStr);const dt=new Date(y,m,d);const wk=getWeekNumber(dt);const mon=getMondayOfWeek(y,wk);return{year:y,week:wk,monday:mon};}
+
+function initCurrentWeek(){
+  const t=new Date();currentWeekRef=weekOfDate(fmtDate(t.getFullYear(),t.getMonth(),t.getDate()));
+}
+function changeWeek(delta){
+  const mon=new Date(currentWeekRef.monday);mon.setDate(mon.getDate()+delta*7);
+  currentWeekRef=weekOfDate(fmtDate(mon.getFullYear(),mon.getMonth(),mon.getDate()));
+  renderWeek();
+}
+function getWeekData(){
+  const key=getWeekKey(currentWeekRef.year,currentWeekRef.week);
+  if(!weekData[key])weekData[key]={tasks:[],habits:[],notes:[],review:''};
+  return weekData[key];
+}
+
+function renderWeek(){
+  if(!currentWeekRef)initCurrentWeek();
+  const mon=currentWeekRef.monday;
+  const dates=getWeekDates(mon);
+  const today=new Date();today.setHours(0,0,0,0);
+  const todayStr=fmtDate(today.getFullYear(),today.getMonth(),today.getDate());
+
+  // 日期范围标题
+  const wkNum=currentWeekRef.week;
+  const monStr=fmtDateShort(dates[0]),sunStr=fmtDateShort(dates[6]);
+  document.getElementById('weekDateRange').textContent=`${currentWeekRef.year}年第${wkNum}周 · ${monStr} - ${sunStr}（周一至周日）`;
+
+  // 日期条
+  const dayLabels=['一','二','三','四','五','六','日'];
+  document.getElementById('weekDateChips').innerHTML=dates.map((d,i)=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    const cls=['week-date-chip'];
+    if(ds===todayStr)cls.push('today');
+    if(records[ds])cls.push('has-record');
+    return `<div class="${cls.join(' ')}" onclick="switchPage('record');renderRecord('${ds}')">周${dayLabels[i]} ${fmtDateShort(d)}</div>`;
+  }).join('');
+
+  // 本周统计
+  renderWeekSummary(dates);
+  // 周任务
+  renderWeekTasks();
+  // 习惯
+  renderWeekHabits();
+  // 折线图
+  renderWeekChart(dates);
+  // 睡眠表
+  renderWeekSleepTable(dates);
+  // 随笔
+  renderWeekNotes();
+  // AI复盘
+  renderWeekReview();
+}
+
+function renderWeekSummary(dates){
+  let totalPlan=0,totalActual=0,totalMatch=0,totalMiss=0,recDays=0,todoDone=0,todoTotal=0;
+  dates.forEach(d=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    const rec=records[ds];if(!rec)return;
+    recDays++;
+    rec.actual.forEach(r=>{if(r.diff==='match')totalMatch++;if(r.diff==='miss')totalMiss++;});
+    if(rec.plan)totalPlan+=rec.plan.length;
+    if(rec.actual)totalActual+=rec.actual.length;
+    if(rec.todo){todoDone+=rec.todo.filter(t=>t.done).length;todoTotal+=rec.todo.length;}
+  });
+  const completion=totalPlan>0?Math.round(totalMatch/totalPlan*100):0;
+  document.getElementById('weekSummary').innerHTML=`
+    <div class="week-stat-card"><div class="week-stat-label">记录天数</div><div class="week-stat-value">${recDays}<span style="font-size:13px;color:var(--text-light);font-weight:400">/7</span></div></div>
+    <div class="week-stat-card"><div class="week-stat-label">按计划</div><div class="week-stat-value" style="color:var(--green)">${totalMatch}</div></div>
+    <div class="week-stat-card"><div class="week-stat-label">未完成</div><div class="week-stat-value" style="color:var(--red)">${totalMiss}</div></div>
+    <div class="week-stat-card"><div class="week-stat-label">Todo完成</div><div class="week-stat-value">${todoDone}<span style="font-size:13px;color:var(--text-light);font-weight:400">/${todoTotal}</span></div></div>
+  `;
+}
+
+// === 周任务 ===
+function renderWeekTasks(){
+  const wd=getWeekData();
+  const mon=currentWeekRef.monday;
+  const dates=getWeekDates(mon);
+  const dayLabels=['一','二','三','四','五','六','日'];
+  const dayOpts=['<option value="">未定</option>'].concat(dates.map((d,i)=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    return `<option value="${ds}">周${dayLabels[i]} ${fmtDateShort(d)}</option>`;
+  })).join('');
+
+  if(wd.tasks.length===0){
+    document.getElementById('weekTaskList').innerHTML='<div style="padding:8px 16px;color:var(--text-ph);font-size:12px">还没有任务，点击下方添加</div>';
+    return;
+  }
+  document.getElementById('weekTaskList').innerHTML=wd.tasks.map((t,i)=>{
+    const opts=dayOpts.replace(`value="${t.day||''}"`,`value="${t.day||''}" selected`);
+    return `
+    <div class="week-task-row">
+      <div class="week-task-check ${t.done?'done':''}" onclick="toggleWeekTask(${i})"></div>
+      <input class="week-task-text ${t.done?'done':''}" value="${(t.text||'').replace(/"/g,'&quot;')}" placeholder="任务内容..." onchange="updateWeekTask(${i},'text',this.value)">
+      <select class="week-task-day" onchange="updateWeekTask(${i},'day',this.value)">${opts}</select>
+      <input class="week-task-time" type="time" value="${t.time||''}" onchange="updateWeekTask(${i},'time',this.value)">
+      <span class="week-task-delete" onclick="deleteWeekTask(${i})">✕</span>
+    </div>`;
+  }).join('');
+}
+function addWeekTask(){const wd=getWeekData();wd.tasks.push({text:'新任务',done:false,day:'',time:''});renderWeekTasks();}
+function toggleWeekTask(i){const wd=getWeekData();wd.tasks[i].done=!wd.tasks[i].done;renderWeekTasks();}
+function updateWeekTask(i,field,val){const wd=getWeekData();if(wd.tasks[i])wd.tasks[i][field]=val;}
+function deleteWeekTask(i){const wd=getWeekData();wd.tasks.splice(i,1);renderWeekTasks();}
+
+// === 周习惯 ===
+function renderWeekHabits(){
+  const wd=getWeekData();
+  const dayLabels=['一','二','三','四','五','六','日'];
+  let html='<table class="week-habit-table"><thead><tr><th>习惯</th>';
+  dayLabels.forEach(l=>html+=`<th>${l}</th>`);
+  html+='<th></th></tr></thead><tbody>';
+  wd.habits.forEach((h,i)=>{
+    html+=`<tr><td><span class="wh-name">${h.icon||'📌'} ${h.name}</span></td>`;
+    for(let d=0;d<7;d++){
+      const done=h.days[d];
+      html+=`<td><div class="wh-check ${done?'done':''}" onclick="toggleWeekHabit(${i},${d})"></div></td>`;
+    }
+    html+=`<td><span class="wh-delete" onclick="deleteWeekHabit(${i})">✕</span></td></tr>`;
+  });
+  html+='</tbody></table>';
+  // 添加行（独立于table，避免onchange问题）
+  html+=`<div class="wh-add-row" style="padding:8px 0">
+    <input class="wh-add-input" id="whAddInput" placeholder="输入习惯名称，如：早起、运动、阅读..." onkeydown="if(event.key==='Enter')doAddWeekHabit()">
+    <button class="wh-add-btn" onclick="doAddWeekHabit()">+ 添加</button>
+  </div>`;
+  document.getElementById('weekHabits').innerHTML=html;
+}
+function toggleWeekHabit(i,d){const wd=getWeekData();wd.habits[i].days[d]=wd.habits[i].days[d]?0:1;renderWeekHabits();}
+function doAddWeekHabit(){const input=document.getElementById('whAddInput');if(!input)return;const name=input.value.trim();if(!name)return;const wd=getWeekData();wd.habits.push({name:name,icon:'📌',days:[0,0,0,0,0,0,0]});renderWeekHabits();setTimeout(()=>{const ni=document.getElementById('whAddInput');if(ni)ni.focus();},0);}
+function deleteWeekHabit(i){const wd=getWeekData();wd.habits.splice(i,1);renderWeekHabits();}
+
+// === 折线图：每日学习/工作时间 ===
+function renderWeekChart(dates){
+  const dayLabels=['一','二','三','四','五','六','日'];
+  const studyData=[],workData=[];
+  dates.forEach(d=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    const rec=records[ds];
+    let studyH=0,workH=0;
+    if(rec&&rec.actual){
+      rec.actual.forEach(r=>{
+        const p=r.time.split(' - ');if(p.length!==2)return;
+        const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);
+        const h=(eh*60+em-sh*60-sm)/60;if(h<=0)return;
+        if(r.tag==='study')studyH+=h;
+        if(r.tag==='work')workH+=h;
+      });
+    }
+    studyData.push(studyH);workData.push(workH);
+  });
+
+  const maxVal=Math.max(...studyData,...workData,1);
+  const niceMax=Math.ceil(maxVal+0.5);
+  const W=700,H=180,padL=36,padR=16,padT=16,padB=28;
+  const plotW=W-padL-padR,plotH=H-padT-padB;
+  const xStep=plotW/6;
+  const yScale=v=>padT+plotH-(v/niceMax)*plotH;
+  const xPos=i=>padL+i*xStep;
+
+  // 网格线
+  let gridHtml='';
+  const gridCount=4;
+  for(let g=0;g<=gridCount;g++){
+    const y=padT+(plotH/gridCount)*g;const val=niceMax-(niceMax/gridCount)*g;
+    gridHtml+=`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}"/>`;
+    gridHtml+=`<text x="${padL-4}" y="${(y+3).toFixed(1)}" text-anchor="end" class="chart-axis-text">${val.toFixed(1)}h</text>`;
+  }
+
+  function makePath(data){
+    return data.map((v,i)=>`${i===0?'M':'L'} ${xPos(i).toFixed(1)} ${yScale(v).toFixed(1)}`).join(' ');
+  }
+  function makeDots(data,color){
+    return data.map((v,i)=>`<circle class="chart-dot" cx="${xPos(i).toFixed(1)}" cy="${yScale(v).toFixed(1)}" r="3.5" fill="${color}"/>`).join('');
+  }
+  function makeLabels(data){
+    return data.map((v,i)=>v>0?`<text class="chart-label" x="${xPos(i).toFixed(1)}" y="${(yScale(v)-8).toFixed(1)}" text-anchor="middle">${v.toFixed(1)}</text>`:'').join('');
+  }
+
+  const xLabels=dayLabels.map((l,i)=>`<text x="${xPos(i).toFixed(1)}" y="${H-6}" text-anchor="middle" class="chart-axis-text">周${l}</text>`).join('');
+
+  document.getElementById('weekChart').innerHTML=`
+    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      <g class="chart-grid">${gridHtml}</g>
+      <path class="chart-line" stroke="#2383e2" d="${makePath(workData)}"/>
+      ${makeDots(workData,'#2383e2')}
+      ${makeLabels(workData)}
+      <path class="chart-line" stroke="#6940a5" d="${makePath(studyData)}"/>
+      ${makeDots(studyData,'#6940a5')}
+      ${makeLabels(studyData)}
+      ${xLabels}
+    </svg>`;
+}
+
+// === 睡眠时间表 ===
+function renderWeekSleepTable(dates){
+  const dayLabels=['一','二','三','四','五','六','日'];
+  const wd=getWeekData();
+  if(!wd.sleep)wd.sleep={};
+  const today=new Date();today.setHours(0,0,0,0);
+
+  let html='<table class="sleep-table"><thead><tr><th>日期</th><th>起床时间</th><th>睡觉时间</th><th>睡眠时长</th></tr></thead><tbody>';
+  dates.forEach((d,i)=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    const dt=new Date(d);dt.setHours(0,0,0,0);
+    const isFuture=dt>today;
+    const isToday=dt.getTime()===today.getTime();
+    const s=wd.sleep[ds]||{wake:'',bed:''};
+    const dur=calcSleepDuration(s.wake,s.bed);
+    const durCls=dur!==null?(dur>=7?'good':dur>=6?'ok':'bad'):'';
+    const dayLabel=isToday?'今天':`周${dayLabels[i]}`;
+    html+=`<tr>
+      <td>${dayLabel} ${fmtDateShort(d)}</td>
+      <td><input class="sleep-input" type="time" value="${s.wake||''}" onchange="updateSleep('${ds}','wake',this.value)" ${isFuture?'disabled':''}></td>
+      <td><input class="sleep-input" type="time" value="${s.bed||''}" onchange="updateSleep('${ds}','bed',this.value)" ${isFuture?'disabled':''}></td>
+      <td>${dur!==null?`<span class="sleep-duration ${durCls}">${dur.toFixed(1)}h</span>`:'<span style="color:var(--text-ph)">—</span>'}</td>
+    </tr>`;
+  });
+  html+='</tbody></table>';
+
+  // 平均睡眠
+  const durations=dates.map(d=>{const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());const s=wd.sleep[ds];return s?calcSleepDuration(s.wake,s.bed):null;}).filter(x=>x!==null);
+  if(durations.length>0){
+    const avg=durations.reduce((s,x)=>s+x,0)/durations.length;
+    const avgCls=avg>=7?'good':avg>=6?'ok':'bad';
+    html+=`<div style="padding:10px 0 0;font-size:13px;color:var(--text-light)">本周平均睡眠：<span class="sleep-duration ${avgCls}" style="font-size:15px">${avg.toFixed(1)}h</span></div>`;
+  }
+
+  document.getElementById('weekSleepTable').innerHTML=html;
+}
+function updateSleep(ds,field,val){const wd=getWeekData();if(!wd.sleep)wd.sleep={};if(!wd.sleep[ds])wd.sleep[ds]={wake:'',bed:''};wd.sleep[ds][field]=val;const mon=currentWeekRef.monday;renderWeekSleepTable(getWeekDates(mon));}
+function calcSleepDuration(wake,bed){
+  if(!wake||!bed)return null;
+  const[wh,wm]=wake.split(':').map(Number),[bh,bm]=bed.split(':').map(Number);
+  let wakeMin=wh*60+wm,bedMin=bh*60+bm;
+  // 如果睡觉时间在早上（如00:30），说明是第二天凌晨睡的
+  if(bedMin<wakeMin)bedMin+=24*60;
+  return (bedMin-wakeMin)/60;
+}
+
+// === 周随笔 ===
+function renderWeekNotes(){
+  const wd=getWeekData();
+  if(wd.notes.length===0){
+    document.getElementById('weekNotes').innerHTML='<div style="color:var(--text-ph);font-size:12px;padding:4px 0">还没有随笔，点击下方添加文字或链接</div>';
+    return;
+  }
+  document.getElementById('weekNotes').innerHTML=wd.notes.map((n,i)=>`
+    <div class="note-block">
+      <span class="note-type note-type-${n.type}">${n.type==='link'?'🔗 链接':'✍️ 文字'}</span>
+      <span class="note-delete" onclick="deleteWeekNote(${i})">✕</span>
+      ${n.type==='link'
+        ? `<input class="note-link-input" value="${(n.content||'').replace(/"/g,'&quot;')}" placeholder="https://..." onchange="updateWeekNote(${i},this.value)">`
+        : `<textarea class="note-textarea" placeholder="写下你的想法..." onchange="updateWeekNote(${i},this.value)">${(n.content||'').replace(/</g,'&lt;')}</textarea>`}
+    </div>`).join('');
+}
+function addWeekNote(type){const wd=getWeekData();wd.notes.push({type,content:''});renderWeekNotes();}
+function updateWeekNote(i,val){const wd=getWeekData();if(wd.notes[i])wd.notes[i].content=val;}
+function deleteWeekNote(i){const wd=getWeekData();wd.notes.splice(i,1);renderWeekNotes();}
+
+// === AI 周复盘 ===
+function renderWeekReview(){
+  const wd=getWeekData();
+  const body=document.getElementById('weekReviewBody');
+  if(!wd.review){
+    body.innerHTML='<div style="color:var(--text-ph);font-size:13px;padding:8px 0">点击「⚡ 一键AI周复盘」根据本周日计划数据生成总结</div>';
+    return;
+  }
+  const formatted=wd.review.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').split('\n\n').map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+  body.innerHTML=`<div class="review-text" style="padding:14px 16px">${formatted}</div>`;
+}
+function generateWeekReview(){
+  const wd=getWeekData();
+  const mon=currentWeekRef.monday;
+  const dates=getWeekDates(mon);
+  const dayRecords=[];
+  dates.forEach(d=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    if(records[ds])dayRecords.push({date:ds,...records[ds]});
+  });
+  const payload={weekKey:getWeekKey(currentWeekRef.year,currentWeekRef.week),weekRange:`${fmtDateShort(dates[0])}-${fmtDateShort(dates[6])}`,dayRecords,weekTasks:wd.tasks,weekHabits:wd.habits,requestId:Date.now()+'-'+Math.random().toString(36).slice(2,8)};
+  const btn=document.getElementById('weekAiGenBtn');
+  if(btn){btn.disabled=true;btn.textContent='⏳ AI分析中...';}
+  fetch('./api/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(r=>r.json()).then(data=>{if(data.ok){wd._requestId=payload.requestId;startWeekReviewPolling();}else{localWeekReview();}})
+    .catch(()=>localWeekReview());
+}
+let weekReviewTimer=null;
+function startWeekReviewPolling(){
+  if(weekReviewTimer)clearInterval(weekReviewTimer);
+  const wd=getWeekData();const myId=wd._requestId;
+  let attempts=0;
+  weekReviewTimer=setInterval(async()=>{
+    if(++attempts>90){clearInterval(weekReviewTimer);weekReviewTimer=null;localWeekReview();return;}
+    try{
+      const r=await fetch('./api/review-status?t='+Date.now());const data=await r.json();
+      if(data.status==='done'&&data.review&&data.requestId===myId){
+        clearInterval(weekReviewTimer);weekReviewTimer=null;
+        wd.review=data.review;renderWeekReview();
+        const btn=document.getElementById('weekAiGenBtn');if(btn){btn.disabled=false;btn.textContent='⚡ 一键AI周复盘';}
+      }
+    }catch(e){}
+  },2000);
+}
+function localWeekReview(){
+  const wd=getWeekData();const mon=currentWeekRef.monday;
+  const dates=getWeekDates(mon);
+  let totalPlanStudy=0,totalActualStudy=0,totalMatch=0,totalMiss=0,totalEarly=0,totalOvertime=0,totalUnplanned=0;
+  let tagHrs={};let recDays=0;let deviations=[];
+  dates.forEach(d=>{
+    const ds=fmtDate(d.getFullYear(),d.getMonth(),d.getDate());
+    const rec=records[ds];if(!rec)return;recDays++;
+    function calcH(data,filter){return data.reduce((s,r)=>{if(filter&&r.tag!==filter)return s;const p=r.time.split(' - ');if(p.length!==2)return s;const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);const h=(eh*60+em-sh*60-sm)/60;return h>0?s+h:s;},0);}
+    totalPlanStudy+=calcH(rec.plan,'study')+calcH(rec.plan,'work');
+    totalActualStudy+=calcH(rec.actual,'study')+calcH(rec.actual,'work');
+    rec.actual.forEach(r=>{
+      if(r.diff==='match')totalMatch++;if(r.diff==='miss')totalMiss++;if(r.diff==='early')totalEarly++;if(r.diff==='overtime')totalOvertime++;if(r.diff==='unplanned')totalUnplanned++;
+      const m=r.content.match(/（(.+?)）/g);if(m)m.forEach(x=>deviations.push(x.replace(/[（）]/g,'')));
+      const p=r.time.split(' - ');if(p.length!==2)return;const[sh,sm]=p[0].split(':').map(Number),[eh,em]=p[1].split(':').map(Number);const h=(eh*60+em-sh*60-sm)/60;if(h>0)tagHrs[r.tag]=(tagHrs[r.tag]||0)+h;
+    });
+  });
+  const completion=totalPlanStudy>0?Math.round(totalActualStudy/totalPlanStudy*100):0;
+  const taskDone=wd.tasks.filter(t=>t.done).length,taskTotal=wd.tasks.length;
+  const habitDone=wd.habits.reduce((s,h)=>s+h.days.filter(d=>d).length,0);
+  const habitTotal=wd.habits.length*7;
+  let text=`**本周学习完成度：${completion}%**（计划学习 ${totalPlanStudy.toFixed(1)}h / 实际学习 ${totalActualStudy.toFixed(1)}h）\n\n`;
+  text+=`**时间安排总结：**本周共记录 ${recDays} 天。按计划 ${totalMatch} 个时段，提前完成 ${totalEarly} 个，未完成 ${totalMiss} 个，超时 ${totalOvertime} 个，计划外 ${totalUnplanned} 个。`;
+  if(deviations.length>0)text+=`主要偏差：${deviations.slice(0,5).join('、')}。`;
+  text+='\n';
+  if(tagHrs.fun&&tagHrs.fun>0)text+=`娱乐 ${tagHrs.fun.toFixed(1)}h，`;
+  if(tagHrs.exercise!==undefined)text+=`运动 ${tagHrs.exercise.toFixed(1)}h，`;else text+='运动 0h，';
+  text+=`周任务 ${taskDone}/${taskTotal}，习惯打卡 ${habitDone}/${habitTotal}。\n\n`;
+  text+=`**需要改进的地方：**`;
+  const imp=[];
+  if(totalMiss>3)imp.push(`${totalMiss}个时段未完成，需要提升执行力`);
+  if(totalUnplanned>2)imp.push(`${totalUnplanned}个计划外活动，减少分心`);
+  if(tagHrs.fun&&tagHrs.fun>3)imp.push(`娱乐时间偏多（${tagHrs.fun.toFixed(1)}h），下周控制在合理范围`);
+  if(!tagHrs.exercise||tagHrs.exercise<1)imp.push('运动不足，下周至少运动3次');
+  if(taskDone<taskTotal*0.6)imp.push(`周任务完成率偏低（${taskDone}/${taskTotal}），拆解为小步骤逐个击破`);
+  if(habitDone<habitTotal*0.5)imp.push('习惯打卡完成率低，先专注1-2个核心习惯');
+  if(imp.length===0)imp.push('本周整体表现不错，保持节奏！');
+  text+=imp.join('；')+'。';
+  wd.review=text;renderWeekReview();
+  const btn=document.getElementById('weekAiGenBtn');if(btn){btn.disabled=false;btn.textContent='⚡ 一键AI周复盘';}
+}
+
+// === 周选择器 ===
+function toggleWeekPicker(){
+  const popup=document.getElementById('weekPickerPopup');
+  if(popup.classList.contains('show')){popup.classList.remove('show');return;}
+  if(currentWeekRef){wpYear=currentWeekRef.monday.getFullYear();wpMonth=currentWeekRef.monday.getMonth();}
+  renderWeekPicker();
+  popup.classList.add('show');
+}
+function renderWeekPicker(){
+  const monthNames=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  document.getElementById('wpTitle').textContent=`${wpYear}年 ${monthNames[wpMonth]}`;
+  const firstDay=new Date(wpYear,wpMonth,1),lastDay=new Date(wpYear,wpMonth+1,0);
+  const startWk=(firstDay.getDay()+6)%7,daysInMonth=lastDay.getDate(),prevDays=new Date(wpYear,wpMonth,0).getDate();
+  const today=new Date(),todayStr=fmtDate(today.getFullYear(),today.getMonth(),today.getDate());
+  const currentMonStr=fmtDate(currentWeekRef.monday.getFullYear(),currentWeekRef.monday.getMonth(),currentWeekRef.monday.getDate());
+  let html='';
+  for(let i=startWk-1;i>=0;i--)html+=`<div class="dp-day other">${prevDays-i}</div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=fmtDate(wpYear,wpMonth,d),cls=['dp-day'];
+    if(ds===todayStr)cls.push('today');
+    // 高亮同一周的日期
+    const dsWeek=weekOfDate(ds);
+    const dsMonStr=fmtDate(dsWeek.monday.getFullYear(),dsWeek.monday.getMonth(),dsWeek.monday.getDate());
+    if(dsMonStr===currentMonStr)cls.push('selected');
+    if(records[ds])cls.push('has-rec');
+    html+=`<div class="${cls.join(' ')}" onclick="wpSelect('${ds}')">${d}</div>`;
+  }
+  const total=startWk+daysInMonth,rem=(7-total%7)%7;
+  for(let d=1;d<=rem;d++)html+=`<div class="dp-day other">${d}</div>`;
+  document.getElementById('wpDays').innerHTML=html;
+}
+function wpChangeMonth(delta){wpMonth+=delta;if(wpMonth<0){wpMonth=11;wpYear--}if(wpMonth>11){wpMonth=0;wpYear++}renderWeekPicker();}
+function wpGoThisWeek(){const t=new Date();wpYear=t.getFullYear();wpMonth=t.getMonth();currentWeekRef=weekOfDate(fmtDate(t.getFullYear(),t.getMonth(),t.getDate()));renderWeekPicker();renderWeek();}
+function wpSelect(ds){document.getElementById('weekPickerPopup').classList.remove('show');currentWeekRef=weekOfDate(ds);renderWeek();}
+
+// === 习惯 ===
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('habitBody').innerHTML=habits.map(h=>`
+    <div class="habit-row">
+      <div class="habit-name">${h.icon} ${h.name} <span class="habit-streak">🔥${h.streak}天</span></div>
+      <div class="habit-grid">${h.days.map((d,i)=>`<div class="habit-day ${d?'done':''}" onclick="this.classList.toggle('done')">${i+1}</div>`).join('')}</div>
+    </div>`).join('');
+  initCurrentWeek();
+  renderCalendar();
+  renderRecord(currentDate);
+});
+
+// 点击外部关闭周选择器
+document.addEventListener('click',(e)=>{
+  const popup=document.getElementById('weekPickerPopup');
+  const btn=document.getElementById('weekPickerBtn');
+  if(popup&&popup.classList.contains('show')&&!popup.contains(e.target)&&e.target!==btn)popup.classList.remove('show');
+});
+
+// === 导航 ===
+function switchPage(page){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+page)?.classList.add('active');
+  if(page==='week')renderWeek();
+}
+document.querySelectorAll('.nav-item').forEach(item=>item.addEventListener('click',()=>switchPage(item.dataset.page)));
+</script>
+</body>
+</html>
